@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {earnings} from '../src/earnings.js';
+const e={id:'e1',working_days:26,paid_hours:8}, p={monthly_salary:20800,multiplier:1.5};
+const month='2026-12', date=n=>`${month}-${String(n).padStart(2,'0')}`;
+const att=(n,review='approved',status='present',out='18:30')=>({employee_id:'e1',work_date:date(n),status,review,check_in:status==='present'?'09:30':null,check_out:status==='present'?out:null});
+const overtime=(n,review,start_time,end_time)=>({employee_id:'e1',work_date:date(n),review,start_time,end_time});
+const calc=(a=[],o=[],d=[],asOf='2026-12-31',pay=p)=>earnings(e,pay,a,o,d,month,asOf);
+test('missing rate distinct from assigned zero',()=>{assert.equal(calc([],[],[],'2026-12-31',null),null);assert.equal(calc([],[],[],'2026-12-31',{monthly_salary:0,multiplier:1}).monthlySalary,0);});
+test('approved and provisional daily earnings, rejected and leave excluded',()=>{const x=calc([att(1),att(2,'pending','present',null),att(3,'rejected'),att(4,'approved','leave'),att(5,'approved','absent')]);assert.equal(x.approvedBase,800);assert.equal(x.pendingBase,800);assert.equal(x.estimatedNet,1600);assert.equal(x.approvedDays,1);assert.equal(x.pendingDays,1);});
+test('approval moves money out of pending without double count',()=>{const before=calc([att(1,'pending')]),after=calc([att(1)]);assert.equal(before.estimatedNet,after.estimatedNet);assert.equal(before.pendingTotal,800);assert.equal(after.pendingTotal,0);assert.equal(after.approvedNet,800);});
+test('OT overlap deduplicated, pending excludes approved minutes, deductions recorded once',()=>{const x=calc([att(1)],[overtime(1,'approved','18:30','20:00'),overtime(1,'approved','19:00','20:30'),overtime(1,'pending','20:00','21:30'),overtime(1,'rejected','21:30','22:30')],[{employee_id:'e1',work_date:date(1),amount:100}]);assert.equal(x.approvedMinutes,120);assert.equal(x.pendingMinutes,60);assert.equal(x.approvedOT,300);assert.equal(x.pendingOT,150);assert.equal(x.approvedNet,1000);assert.equal(x.estimatedNet,1150);assert.equal(x.rows[0].net,1150);});
+test('cap base and allocate paise exactly; approved days take priority',()=>{const rows=Array.from({length:28},(_,i)=>att(i+1,i<2?'pending':'approved'));const x=calc(rows,[],[],'2026-12-31',{monthly_salary:20000,multiplier:1});assert.equal(x.approvedBase,20000);assert.equal(x.pendingBase,0);assert.equal(x.credited,26);assert.equal(x.rows.filter(r=>r.capped).length,2);assert.equal(Math.round(x.rows.reduce((n,r)=>n+r.net,0)*100),2000000);});
+test('date, month and employee scope',()=>{const x=calc([att(1),att(10),{...att(2),employee_id:'other'},{...att(3),work_date:'2026-11-03'}],[],[{employee_id:'other',work_date:date(1),amount:500}],'2026-12-05');assert.equal(x.estimatedNet,800);assert.equal(x.rows.length,1);});
+test('approved present without checkout excluded defensively; future deductions excluded',()=>{const x=calc([att(1,'approved','present',null)],[],[{employee_id:'e1',work_date:date(10),amount:100}],'2026-12-05');assert.equal(x.estimatedNet,0);});
+test('deductions can exceed earnings; not silently clamped',()=>{const x=calc([],[],[{employee_id:'e1',work_date:date(1),amount:100}]);assert.equal(x.approvedNet,-100);assert.equal(x.estimatedNet,-100);});

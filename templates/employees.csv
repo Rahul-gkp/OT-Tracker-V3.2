@@ -1,0 +1,2 @@
+employee_code,full_name,email,phone,department,designation,branch,joining_date,shift_start,shift_end,paid_hours,working_days,monthly_salary,multiplier
+DEMO001,Example Employee,employee@example.com,,Technical,Engineer,Demo,2026-12-01,09:30,18:30,8,26,20000,1

@@ -1,0 +1,8 @@
+# V3.2 security checklist
+- Use the existing Supabase project and retain its six RLS-enabled ot_* tables, original grants and private role helper functions. Run migration as trusted project owner only. Existing schema is not altered.
+- Publishable key only in the Vite bundle. Never put service-role/secret key, user passwords, or DB password in source or `.env` variables prefixed `VITE_`.
+- Disable public signups; configure confirmed employee email, strong password, secure password change, allowed redirect URLs, and SMTP/recovery. Protect Supabase administrator access with MFA.
+- SQL owner alone may assign/change manager roles. New security-definer RPCs use fixed empty search_path, fully qualified objects, database-owned manager checks and explicit grants only to authenticated. No role parameter exists in linking RPC; it can only insert employee mappings. Existing manager assignments are never overwritten. Unlink affects only employee mappings. Auth user creation/deletion/recovery administration remains in Supabase console.
+- Verify with employee JWT: cannot read another employee, change pay rate, approve attendance/OT, call manager account directory/link/unlink, or change role. Verify unlinked/inactive employee cannot read data after refresh. Test both existing and newly linked accounts.
+- Manager access is organisation-wide by design; do not share accounts. Inactive linked manager is blocked by existing helper. Revoke Auth sessions as needed; cached UI may persist until refresh.
+- Payroll statements are estimates, not immutable finalized payroll. No audit ledger or historical salary snapshots in this release. Back up before applying SQL, review company payroll policy and perform acceptance tests before production.

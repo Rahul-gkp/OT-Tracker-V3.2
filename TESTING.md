@@ -1,0 +1,15 @@
+# V3.2 acceptance checklist
+Use disposable test accounts and sample records, not real payroll, until approved. Two separate Chrome profiles/incognito windows.
+
+1. Upgrade: back up database, run migration, verify all existing counts/roles unchanged. Run migration again: should succeed with no duplicate inserts.
+2. Manager signs in, assigns test employee salary ₹20,800, 26 days, 8 paid hours, 1.5 OT multiplier. Employee opens My earnings: assigned base ₹20,800, daily ₹800, OT ₹150/hr. No attendance = ₹0 accrual.
+3. Employee checks in: pending base ₹800, approved ₹0. Check out: remains pending. Manager approves: approved base ₹800, pending base ₹0, total unchanged. Employee dashboard should update within 15 seconds when visible. Rejected attendance accrues zero.
+4. Employee submits 2 hours OT: additional pending ₹300. Manager approves: approved OT ₹300, pending OT ₹0. Manager adds ₹100 deduction: estimated net ₹1,000 (assuming one day base and no other records). Verify day ledger, progress and PDF. Test rejected/overlapping OT and month filter.
+5. Employee logs out; another employee logs in: no other employee salary or records visible. Try REST queries for another employee, direct writes to pay rates, and calling manager-only RPCs using an employee JWT: all should be denied or return no other records. Never expose a secret key.
+6. Manager Login accounts: link a confirmed Auth user with matching active employee email. Repeating link via RPC returns Already linked. Different role/mapping is rejected. Unlink test employee: they cannot access records on refresh. Relink restores access. Deactivate test employee: no own-record access. Protected manager cannot be unlinked. Verify role mapping and data remain unchanged except intended link/unlink.
+7. Password change and recovery: test with a disposable login. Verify correct Auth redirect and email delivery. Test expired sessions and no account mapping.
+8. At 360px and desktop width, check navigation, salary cards, salary ledger horizontal scroll and PDF print (A4 portrait with logo). Test .xls/.xlsx import/export and OT report.
+
+Automated local checks: `npm test` covers existing time calculations and salary cases including rounding, scope, pending/approved, overlap, rejection, missing salary, deductions and cap. `node --check src/main.js` verifies JS syntax. Actual Supabase migration execution and Auth/RLS checks require your project; do not treat automated pure calculation tests as integration tests.
+
+Creation-environment verification: all 11 Node tests passed; JavaScript syntax checks passed. A Chromium smoke test with an in-memory Supabase mock passed for both roles (dashboard, salary ledger, print handler, checkout, mobile width and protected manager login display). This mock does not exercise actual PostgreSQL, RLS, network requests, Auth or browser PDF output. The environment could not resolve registry.npmjs.org (EAI_AGAIN), so the real Vite dependency installation and production build must be checked locally.
